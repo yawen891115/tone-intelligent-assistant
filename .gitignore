@@ -16,10 +16,8 @@ backend/data/eval/candidates.jsonl
 # ---- Node ----
 node_modules/
 dist/
-# npm run dev/build 时从 tone-front 同步过来的副本
-playground/src/RagChat/
-tone-front/src/.umi/
-tone-front/src/.umi-production/
+# integration/apply.sh 的默认输出目录
+tone-front/
 
 # ---- OS / editor ----
 .DS_Store

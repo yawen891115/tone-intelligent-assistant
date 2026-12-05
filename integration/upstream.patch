@@ -1,0 +1,470 @@
+diff --git a/config/config.ts b/config/config.ts
+index 91e936c..c2ebeaa 100644
+--- a/config/config.ts
++++ b/config/config.ts
+@@ -26,7 +26,8 @@ export default defineConfig({
+         locale: true,
+     },
+     define: {
+-        ...process.env,
++        BUILD_APP_ENV: BUILD_APP_ENV || false,
++        REACT_APP_ENV: REACT_APP_ENV || false,
+         logoutUrl: BUILD_APP_ENV ? "/" : logoutUrl,
+         agent_list: BUILD_APP_ENV ? [{ "value": "toneagent", "label": "ToneAgent" }] : JSON.parse(agent_list as any),
+         open_agent: "toneagent",
+diff --git a/config/proxy.ts b/config/proxy.ts
+index 8cb7c91..5536fcb 100644
+--- a/config/proxy.ts
++++ b/config/proxy.ts
+@@ -10,6 +10,11 @@ const { BUILD_APP_ENV, proxy } = process.env as any
+ 
+ export default {
+     dev: {
++        // 智能问答（RAG）服务，必须写在 '/api/' 前面，否则会被 '/api/' 先匹配走
++        '/api/assistant/': {
++            target: process.env.ASSISTANT_API || 'http://127.0.0.1:8000',
++            changeOrigin: true,
++        },
+         '/api/': {
+             target: process.env[BUILD_APP_ENV] || proxy || "http://localhost:20002",
+             changeOrigin: true,
+diff --git a/package.json b/package.json
+index 24b4a69..ed57a3a 100644
+--- a/package.json
++++ b/package.json
+@@ -78,6 +78,7 @@
+         "classnames": "^2.2.6",
+         "clipboard": "^2.0.6",
+         "codemirror": "^5.54.0",
++        "dompurify": "^3.2.0",
+         "echarts": "^5.5.0",
+         "highlight.js": "^11.7.0",
+         "immer": "^9.0.6",
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index bf68dc4..b749c67 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -89,6 +89,9 @@ dependencies:
+   codemirror:
+     specifier: ^5.54.0
+     version: 5.65.12
++  dompurify:
++    specifier: ^3.2.0
++    version: 3.4.18
+   echarts:
+     specifier: ^5.5.0
+     version: 5.5.0
+@@ -155,9 +158,6 @@ dependencies:
+   styled-components:
+     specifier: ^5.2.1
+     version: 5.3.8(react-dom@17.0.2)(react-is@18.2.0)(react@17.0.2)
+-  tiptap-extension-resize-image:
+-    specifier: ^1.0.3
+-    version: 1.0.3(@tiptap/core@2.2.4)(@tiptap/extension-image@2.2.4)(@tiptap/pm@2.2.4)
+   umi:
+     specifier: ^3.5.35
+     version: 3.5.37(react-router@5.3.4)
+@@ -2734,6 +2734,7 @@ packages:
+ 
+   /@remirror/core-constants@2.0.2:
+     resolution: {integrity: sha512-dyHY+sMF0ihPus3O27ODd4+agdHMEmuRdyiZJ2CCWjPV5UFmn17ZbElvk6WOGVE4rdCJKZQCrPV2BcikOMLUGQ==}
++    dev: true
+ 
+   /@sinonjs/commons@1.8.6:
+     resolution: {integrity: sha512-Ky+XkAkqPZSm3NLBeUng77EBQl3cmeJhITaGHdYH8kjVB+aun3S4XBRti2zt17mtt0mIUDiNxYeoJm6drVvBJQ==}
+@@ -2782,6 +2783,7 @@ packages:
+       '@tiptap/pm': ^2.0.0
+     dependencies:
+       '@tiptap/pm': 2.2.4
++    dev: true
+ 
+   /@tiptap/extension-blockquote@2.2.4(@tiptap/core@2.2.4):
+     resolution: {integrity: sha512-FrfPnn0VgVrUwWLwja1afX99JGLp6PE9ThVcmri+tLwUZQvTTVcCvHoCdOakav3/nge1+aV4iE3tQdyq1tWI9Q==}
+@@ -2957,6 +2959,7 @@ packages:
+       '@tiptap/core': ^2.0.0
+     dependencies:
+       '@tiptap/core': 2.2.4(@tiptap/pm@2.2.4)
++    dev: true
+ 
+   /@tiptap/extension-italic@2.2.4(@tiptap/core@2.2.4):
+     resolution: {integrity: sha512-qIhGNvWnsQswSgEMRA8jQQjxfkOGNAuNWKEVQX9DPoqAUgknT41hQcAMP8L2+OdACpb2jbVMOO5Cy5Dof2L8/w==}
+@@ -3122,6 +3125,7 @@ packages:
+       prosemirror-trailing-node: 2.0.8(prosemirror-model@1.19.4)(prosemirror-state@1.4.3)(prosemirror-view@1.33.1)
+       prosemirror-transform: 1.8.0
+       prosemirror-view: 1.33.1
++    dev: true
+ 
+   /@tiptap/react@2.2.4(@tiptap/core@2.2.4)(@tiptap/pm@2.2.4)(react-dom@17.0.2)(react@17.0.2):
+     resolution: {integrity: sha512-HkYmMZWcETPZn3KpzdDg/ns2TKeFh54TvtCEInA4ljYtWGLoZc/A+KaiEtMIgVs+Mo1XwrhuoNGjL9c0OK2HJw==}
+@@ -3537,6 +3541,12 @@ packages:
+       csstype: 3.1.1
+     dev: false
+ 
++  /@types/trusted-types@2.0.7:
++    resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
++    requiresBuild: true
++    dev: false
++    optional: true
++
+   /@types/unist@2.0.6:
+     resolution: {integrity: sha512-PBjIUxZHOuj0R15/xuwJYjFi+KZdNFrehocChv4g5hu6aFroHue8m0lBP0POdK2nKzbw0cgV1mws8+V/JAcEkQ==}
+     dev: true
+@@ -4687,6 +4697,7 @@ packages:
+ 
+   /acorn-import-assertions@1.9.0(acorn@8.11.3):
+     resolution: {integrity: sha512-cmMwop9x+8KFhxvKrKfPYmN6/pKTYYHBqLa0DfvVZcKMJWNyWLnaqND7dx/qn66R7ewM1UX5XMaDVP5wlVTaVA==}
++    deprecated: package has been renamed to acorn-import-attributes
+     peerDependencies:
+       acorn: ^8
+     dependencies:
+@@ -4995,6 +5006,7 @@ packages:
+ 
+   /argparse@2.0.1:
+     resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
++    dev: true
+ 
+   /arr-diff@4.0.0:
+     resolution: {integrity: sha512-YVIQ82gZPGBebQV/a8dar4AitzCQs0jjXwMPZllpXMaGjXPYVUawSxQrRsjhjupyVxEvbHgUmIhKVlND+j02kA==}
+@@ -6340,6 +6352,7 @@ packages:
+ 
+   /crelt@1.0.6:
+     resolution: {integrity: sha512-VQ2MBenTq1fWZUH9DJNGti7kKv6EeAuYr3cLwxUWhIu1baTaXh4Ib5W2CqHVqib4/MqbYGJqiL3Zb8GJZr3l4g==}
++    dev: true
+ 
+   /crequire@1.8.1:
+     resolution: {integrity: sha512-GbElTY148ZRQbC3E3XlMAitKE9rEyO/2mIkkjwgqzIucRmHiaAMF2Ynpwsuxzp08SdAbeN4pTrEqZs0MWRN6/w==}
+@@ -6814,6 +6827,12 @@ packages:
+       domelementtype: 1.3.1
+     dev: true
+ 
++  /dompurify@3.4.18:
++    resolution: {integrity: sha512-ofe3wI/uNm68HInABYFJYqQxRw1EaKAjNdrFVKqjUY+UZurvNd2L/HuQe097s/4RivWiZyP6tT7aoT8atjfhwg==}
++    optionalDependencies:
++      '@types/trusted-types': 2.0.7
++    dev: false
++
+   /domutils@1.7.0:
+     resolution: {integrity: sha512-Lgd2XcJ/NjEw+7tFvfKxOzCYKZsdct5lczQ2ZaQY8Djz7pfAD3Gbp8ySJWtreII/vDlMVmxwa6pHmdxIYgttDg==}
+     dependencies:
+@@ -7008,6 +7027,7 @@ packages:
+   /entities@4.5.0:
+     resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
+     engines: {node: '>=0.12'}
++    dev: true
+ 
+   /error-ex@1.3.2:
+     resolution: {integrity: sha512-7dFHNmqeFSEt2ZBsCriorKnn3Z2pj+fd9kmI6QoWw4//DL+icEBfc0U7qJCisqrTsKTjw4fNFy2pW9OqStD84g==}
+@@ -7158,6 +7178,7 @@ packages:
+   /escape-string-regexp@4.0.0:
+     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
+     engines: {node: '>=10'}
++    dev: true
+ 
+   /escodegen@2.0.0:
+     resolution: {integrity: sha512-mmHKys/C8BFUGI+MAWNcSYoORYLMdPzjrknd2Vc+bUsjN5bXcr8EhrNB+UTqfL1y3I9c4fw2ihgtMPQLBRiQxw==}
+@@ -8090,7 +8111,7 @@ packages:
+     resolution: {integrity: sha512-oWb1Z6mkHIskLzEJ/XWX0srkpkTQ7vaopMQkyaEIoq0fmtFVxOthb8cCxeT+p3ynTdkk/RZwbgG4brR5BeWECw==}
+     engines: {node: '>= 4.0'}
+     os: [darwin]
+-    deprecated: The v1 package contains DANGEROUS / INSECURE binaries. Upgrade to safe fsevents v2
++    deprecated: Upgrade to fsevents v2 to mitigate potential security issues
+     requiresBuild: true
+     dependencies:
+       bindings: 1.5.0
+@@ -10167,6 +10188,7 @@ packages:
+     resolution: {integrity: sha512-5aHCbzQRADcdP+ATqnDuhhJ/MRIqDkZX5pyjFHRRysS8vZ5AbqGEoFIb6pYHPZ+L/OC2Lc+xT8uHVVR5CAK/wQ==}
+     dependencies:
+       uc.micro: 2.1.0
++    dev: true
+ 
+   /linkifyjs@4.1.3:
+     resolution: {integrity: sha512-auMesunaJ8yfkHvK4gfg1K0SaKX/6Wn9g2Aac/NwX+l5VdmFZzo/hdPGxEOETj+ryRa4/fiOPjeeKURSAJx1sg==}
+@@ -10435,6 +10457,7 @@ packages:
+       mdurl: 2.0.0
+       punycode.js: 2.3.1
+       uc.micro: 2.1.0
++    dev: true
+ 
+   /marked@4.2.12:
+     resolution: {integrity: sha512-yr8hSKa3Fv4D3jdZmtMMPghgVt6TWbk86WQaWhDloQjRSQhMMYCAro7jP7VDJrjjdV8pxVxMssXS8B8Y5DZ5aw==}
+@@ -10491,6 +10514,7 @@ packages:
+ 
+   /mdurl@2.0.0:
+     resolution: {integrity: sha512-Lf+9+2r+Tdp5wXDXC4PcIBjTDtq4UKjCPMQhKIuzpJNW0b96kVqSwW0bT7FhRSfmAiFYgP+SCRvdrDozfh0U5w==}
++    dev: true
+ 
+   /media-typer@0.3.0:
+     resolution: {integrity: sha512-dq+qelQ9akHpcOl/gUVRTxVIOkAJ1wR3QAvb4RsVjS8oVoFjDGTc679wJYmUmknUF5HwMLOgb5O+a3KxfWapPQ==}
+@@ -11226,6 +11250,7 @@ packages:
+ 
+   /orderedmap@2.1.1:
+     resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
++    dev: true
+ 
+   /os-browserify@0.3.0:
+     resolution: {integrity: sha512-gjcpUc3clBf9+210TRaDWbf+rZZZEshZ+DlXMRCeAjp0xhTrnQsKHypIy1J3d5hKdUzj69t708EHtU8P6bUn0A==}
+@@ -12145,11 +12170,13 @@ packages:
+     resolution: {integrity: sha512-J7msc6wbxB4ekDFj+n9gTW/jav/p53kdlivvuppHsrZXCaQdVgRghoZbSS3kwrRyAstRVQ4/+u5k7YfLgkkQvQ==}
+     dependencies:
+       prosemirror-transform: 1.8.0
++    dev: true
+ 
+   /prosemirror-collab@1.3.1:
+     resolution: {integrity: sha512-4SnynYR9TTYaQVXd/ieUvsVV4PDMBzrq2xPUWutHivDuOshZXqQ5rGbZM84HEaXKbLdItse7weMGOUdDVcLKEQ==}
+     dependencies:
+       prosemirror-state: 1.4.3
++    dev: true
+ 
+   /prosemirror-commands@1.5.2:
+     resolution: {integrity: sha512-hgLcPaakxH8tu6YvVAaILV2tXYsW3rAdDR8WNkeKGcgeMVQg3/TMhPdVoh7iAmfgVjZGtcOSjKiQaoeKjzd2mQ==}
+@@ -12157,6 +12184,7 @@ packages:
+       prosemirror-model: 1.19.4
+       prosemirror-state: 1.4.3
+       prosemirror-transform: 1.8.0
++    dev: true
+ 
+   /prosemirror-dropcursor@1.8.1:
+     resolution: {integrity: sha512-M30WJdJZLyXHi3N8vxN6Zh5O8ZBbQCz0gURTfPmTIBNQ5pxrdU7A58QkNqfa98YEjSAL1HUyyU34f6Pm5xBSGw==}
+@@ -12164,6 +12192,7 @@ packages:
+       prosemirror-state: 1.4.3
+       prosemirror-transform: 1.8.0
+       prosemirror-view: 1.33.1
++    dev: true
+ 
+   /prosemirror-gapcursor@1.3.2:
+     resolution: {integrity: sha512-wtjswVBd2vaQRrnYZaBCbyDqr232Ed4p2QPtRIUK5FuqHYKGWkEwl08oQM4Tw7DOR0FsasARV5uJFvMZWxdNxQ==}
+@@ -12172,6 +12201,7 @@ packages:
+       prosemirror-model: 1.19.4
+       prosemirror-state: 1.4.3
+       prosemirror-view: 1.33.1
++    dev: true
+ 
+   /prosemirror-history@1.3.2:
+     resolution: {integrity: sha512-/zm0XoU/N/+u7i5zepjmZAEnpvjDtzoPWW6VmKptcAnPadN/SStsBjMImdCEbb3seiNTpveziPTIrXQbHLtU1g==}
+@@ -12180,24 +12210,28 @@ packages:
+       prosemirror-transform: 1.8.0
+       prosemirror-view: 1.33.1
+       rope-sequence: 1.3.4
++    dev: true
+ 
+   /prosemirror-inputrules@1.4.0:
+     resolution: {integrity: sha512-6ygpPRuTJ2lcOXs9JkefieMst63wVJBgHZGl5QOytN7oSZs3Co/BYbc3Yx9zm9H37Bxw8kVzCnDsihsVsL4yEg==}
+     dependencies:
+       prosemirror-state: 1.4.3
+       prosemirror-transform: 1.8.0
++    dev: true
+ 
+   /prosemirror-keymap@1.2.2:
+     resolution: {integrity: sha512-EAlXoksqC6Vbocqc0GtzCruZEzYgrn+iiGnNjsJsH4mrnIGex4qbLdWWNza3AW5W36ZRrlBID0eM6bdKH4OStQ==}
+     dependencies:
+       prosemirror-state: 1.4.3
+       w3c-keyname: 2.2.8
++    dev: true
+ 
+   /prosemirror-markdown@1.12.0:
+     resolution: {integrity: sha512-6F5HS8Z0HDYiS2VQDZzfZP6A0s/I0gbkJy8NCzzDMtcsz3qrfqyroMMeoSjAmOhDITyon11NbXSzztfKi+frSQ==}
+     dependencies:
+       markdown-it: 14.0.0
+       prosemirror-model: 1.19.4
++    dev: true
+ 
+   /prosemirror-menu@1.2.4:
+     resolution: {integrity: sha512-S/bXlc0ODQup6aiBbWVsX/eM+xJgCTAfMq/nLqaO5ID/am4wS0tTCIkzwytmao7ypEtjj39i7YbJjAgO20mIqA==}
+@@ -12206,16 +12240,19 @@ packages:
+       prosemirror-commands: 1.5.2
+       prosemirror-history: 1.3.2
+       prosemirror-state: 1.4.3
++    dev: true
+ 
+   /prosemirror-model@1.19.4:
+     resolution: {integrity: sha512-RPmVXxUfOhyFdayHawjuZCxiROsm9L4FCUA6pWI+l7n2yCBsWy9VpdE1hpDHUS8Vad661YLY9AzqfjLhAKQ4iQ==}
+     dependencies:
+       orderedmap: 2.1.1
++    dev: true
+ 
+   /prosemirror-schema-basic@1.2.2:
+     resolution: {integrity: sha512-/dT4JFEGyO7QnNTe9UaKUhjDXbTNkiWTq/N4VpKaF79bBjSExVV2NXmJpcM7z/gD7mbqNjxbmWW5nf1iNSSGnw==}
+     dependencies:
+       prosemirror-model: 1.19.4
++    dev: true
+ 
+   /prosemirror-schema-list@1.3.0:
+     resolution: {integrity: sha512-Hz/7gM4skaaYfRPNgr421CU4GSwotmEwBVvJh5ltGiffUJwm7C8GfN/Bc6DR1EKEp5pDKhODmdXXyi9uIsZl5A==}
+@@ -12223,6 +12260,7 @@ packages:
+       prosemirror-model: 1.19.4
+       prosemirror-state: 1.4.3
+       prosemirror-transform: 1.8.0
++    dev: true
+ 
+   /prosemirror-state@1.4.3:
+     resolution: {integrity: sha512-goFKORVbvPuAQaXhpbemJFRKJ2aixr+AZMGiquiqKxaucC6hlpHNZHWgz5R7dS4roHiwq9vDctE//CZ++o0W1Q==}
+@@ -12230,6 +12268,7 @@ packages:
+       prosemirror-model: 1.19.4
+       prosemirror-transform: 1.8.0
+       prosemirror-view: 1.33.1
++    dev: true
+ 
+   /prosemirror-tables@1.3.7:
+     resolution: {integrity: sha512-oEwX1wrziuxMtwFvdDWSFHVUWrFJWt929kVVfHvtTi8yvw+5ppxjXZkMG/fuTdFo+3DXyIPSKfid+Be1npKXDA==}
+@@ -12239,6 +12278,7 @@ packages:
+       prosemirror-state: 1.4.3
+       prosemirror-transform: 1.8.0
+       prosemirror-view: 1.33.1
++    dev: true
+ 
+   /prosemirror-trailing-node@2.0.8(prosemirror-model@1.19.4)(prosemirror-state@1.4.3)(prosemirror-view@1.33.1):
+     resolution: {integrity: sha512-ujRYhSuhQb1Jsarh1IHqb2KoSnRiD7wAMDGucP35DN7j5af6X7B18PfdPIrbwsPTqIAj0fyOvxbuPsWhNvylmA==}
+@@ -12252,11 +12292,13 @@ packages:
+       prosemirror-model: 1.19.4
+       prosemirror-state: 1.4.3
+       prosemirror-view: 1.33.1
++    dev: true
+ 
+   /prosemirror-transform@1.8.0:
+     resolution: {integrity: sha512-BaSBsIMv52F1BVVMvOmp1yzD3u65uC3HTzCBQV1WDPqJRQ2LuHKcyfn0jwqodo8sR9vVzMzZyI+Dal5W9E6a9A==}
+     dependencies:
+       prosemirror-model: 1.19.4
++    dev: true
+ 
+   /prosemirror-view@1.33.1:
+     resolution: {integrity: sha512-62qkYgSJIkwIMMCpuGuPzc52DiK1Iod6TWoIMxP4ja6BTD4yO8kCUL64PZ/WhH/dJ9fW0CDO39FhH1EMyhUFEg==}
+@@ -12264,6 +12306,7 @@ packages:
+       prosemirror-model: 1.19.4
+       prosemirror-state: 1.4.3
+       prosemirror-transform: 1.8.0
++    dev: true
+ 
+   /protocols@1.4.8:
+     resolution: {integrity: sha512-IgjKyaUSjsROSO8/D49Ab7hP8mJgTYcqApOqdPhLoPxAplXmkp+zRvsrSQjFn5by0rhm4VH0GAUELIPpx7B1yg==}
+@@ -12308,6 +12351,7 @@ packages:
+   /punycode.js@2.3.1:
+     resolution: {integrity: sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA==}
+     engines: {node: '>=6'}
++    dev: true
+ 
+   /punycode@1.3.2:
+     resolution: {integrity: sha512-RofWgt/7fL5wP1Y7fxE7/EmTLzQVnB0ycyibJ0OOHIlJqTNzglYFxVwETOcIoJqJmpDXJ9xImDv+Fq34F/d4Dw==}
+@@ -14148,6 +14192,7 @@ packages:
+ 
+   /rope-sequence@1.3.4:
+     resolution: {integrity: sha512-UT5EDe2cu2E/6O4igUr5PSFs23nvvukicWHx6GnOPlHAiiYbzNuCRQCuiUdHJQcqKalLKlrYJnjY0ySGsXNQXQ==}
++    dev: true
+ 
+   /rsvp@4.8.5:
+     resolution: {integrity: sha512-nfMOlASu9OnRJo1mbEk2cz0D56a1MBNrJ7orjRZQG10XDyuvwksKbuXNp6qa+kbn839HwjwhBzhFmdsaEAfauA==}
+@@ -15391,18 +15436,6 @@ packages:
+       - '@tiptap/pm'
+     dev: true
+ 
+-  /tiptap-extension-resize-image@1.0.3(@tiptap/core@2.2.4)(@tiptap/extension-image@2.2.4)(@tiptap/pm@2.2.4):
+-    resolution: {integrity: sha512-4kjAgRCliVjE9YzZFO+adAk0yZZVKOYMGhwaSX3Fl7czl67qWtqDn0vEBh/Za4KDVfo0OM8MkuAM9JriHfbKLQ==}
+-    peerDependencies:
+-      '@tiptap/core': ^2.0.0
+-      '@tiptap/extension-image': ^2.0.0
+-      '@tiptap/pm': ^2.0.0
+-    dependencies:
+-      '@tiptap/core': 2.2.4(@tiptap/pm@2.2.4)
+-      '@tiptap/extension-image': 2.2.4(@tiptap/core@2.2.4)
+-      '@tiptap/pm': 2.2.4
+-    dev: false
+-
+   /tmp@0.0.33:
+     resolution: {integrity: sha512-jRCJlojKnZ3addtTOjdIqoRuPEKBvNXcGYqzO6zWZX8KfKEpnGY5jfggJQ3EjKuu8D4bJRr0y+cYJFmYbImXGw==}
+     engines: {node: '>=0.6.0'}
+@@ -15676,6 +15709,7 @@ packages:
+ 
+   /uc.micro@2.1.0:
+     resolution: {integrity: sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==}
++    dev: true
+ 
+   /umi-plugin-antd-icon-config@2.0.4(react-dom@17.0.2)(react@17.0.2)(umi@3.5.37):
+     resolution: {integrity: sha512-3OqH5KFiuVzhr8UwLO+KZHzHySAqgDBLQUTh8YrehHSs3wgNDYKt0Tk3DIx8SGA6+46bspaK4iIOpTIS7f7RXw==}
+@@ -16083,6 +16117,7 @@ packages:
+ 
+   /w3c-keyname@2.2.8:
+     resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
++    dev: true
+ 
+   /w3c-xmlserializer@2.0.0:
+     resolution: {integrity: sha512-4tzD0mF8iSiMiNs30BiLO3EpfGLZUT2MSX/G+o7ZywDzliWQ3OPtTZ0PTC3B3ca1UAf4cJMHB+2Bf56EriJuRA==}
+diff --git a/src/components/HelperChatBoot/HelperContext/AnswerContent.tsx b/src/components/HelperChatBoot/HelperContext/AnswerContent.tsx
+index 85dcc4f..0af2d27 100644
+--- a/src/components/HelperChatBoot/HelperContext/AnswerContent.tsx
++++ b/src/components/HelperChatBoot/HelperContext/AnswerContent.tsx
+@@ -1,4 +1,5 @@
+ import React from 'react';
++import DOMPurify from 'dompurify';
+ import styled from 'styled-components';
+ import { Empty, Input, Row, Space, Tag, Typography } from 'antd';
+ import RichEditor from '@/components/RichEditor';
+@@ -179,7 +180,7 @@ const Server: React.FC<any> = (props) => {
+         // 将parts数组中的内容转换为适当的React元素
+         parts.forEach((part, index) => {
+             if (part.type === 'html') {
+-                result.push(<span key={index} dangerouslySetInnerHTML={{ __html: part.content }} />);
++                result.push(<span key={index} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(part.content) }} />);
+             } else if (part.type === 'link') {
+                 result.push(
+                     <span><Typography.Link key={index} onClick={() => handleSelectProblem(part.content)} style={{ cursor: 'pointer' }}>
+diff --git a/src/components/HelperChatBoot/HelperContext/index.tsx b/src/components/HelperChatBoot/HelperContext/index.tsx
+index 9574a6d..9d945c0 100644
+--- a/src/components/HelperChatBoot/HelperContext/index.tsx
++++ b/src/components/HelperChatBoot/HelperContext/index.tsx
+@@ -9,6 +9,10 @@ import Feedback from './Feedback';
+ import { getBootSetting } from '@/pages/SystemConf/Question/Knowledge/services';
+ import { useRequest } from 'umi';
+ import { useHelperBootContext } from '../Provider';
++import RagChat from '../RagChat';
++
++/* 标签页编号：0、1 保持原样（其它代码里有 setActive(1) 跳转「自助排查」），新增的智能问答用 2 */
++export const TAB_AI_QA = 2;
+ 
+ export const CHART_DEFAULT_BOTTOM_PX = `76px`;
+ 
+@@ -179,6 +183,12 @@ const HelperContext: React.ForwardRefRenderFunction<any, any> = (props, ref) =>
+                     </Navbar>
+                     <ChartWrapper>
+                         <MenuBar>
++                            <div
++                                className={cls(active === TAB_AI_QA ? 'active' : '')}
++                                onClick={() => setActive(TAB_AI_QA)}
++                            >
++                                智能问答
++                            </div>
+                             <div
+                                 className={cls(active === 0 ? 'active' : '')}
+                                 onClick={() => setActive(0)}
+@@ -193,7 +203,11 @@ const HelperContext: React.ForwardRefRenderFunction<any, any> = (props, ref) =>
+                             </div>
+                         </MenuBar>
+ 
+-                        <div>{active === 0 ? <AnswerContent /> : <SelfHelpModule />}</div>
++                        <div>
++                            {active === TAB_AI_QA && <RagChat />}
++                            {active === 0 && <AnswerContent />}
++                            {active === 1 && <SelfHelpModule />}
++                        </div>
+                     </ChartWrapper>
+                 </Wrapper>
+             ) : (
+diff --git a/src/components/HelperChatBoot/index.tsx b/src/components/HelperChatBoot/index.tsx
+index 7a0bc24..88cb0a5 100644
+--- a/src/components/HelperChatBoot/index.tsx
++++ b/src/components/HelperChatBoot/index.tsx
+@@ -1,6 +1,6 @@
+ import React from 'react';
+ import styled from 'styled-components';
+-import HelperContext from './HelperContext';
++import HelperContext, { TAB_AI_QA } from './HelperContext';
+ import bootIcon from '@/assets/boot/boot_icon.svg';
+ import { BootContext } from './Provider';
+ import moment from 'moment';
+@@ -87,7 +87,7 @@ const Helper: React.FC = () => {
+     const [charts, setCharts] = React.useState<any>([]);
+     const [selfHepler, setSelfHelper] = React.useState<any>(undefined);
+     const [inp, setInp] = React.useState('');
+-    const [active, setActive] = React.useState(0);
++    const [active, setActive] = React.useState(TAB_AI_QA); // 默认打开「智能问答」
+     const [feedback, setFeedback] = React.useState(false);
+ 
+     const getTopAnswer = async (query: any = DEFAULT_PARAMS, rowkey?: any) => {
