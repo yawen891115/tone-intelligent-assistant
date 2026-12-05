@@ -105,16 +105,14 @@ class Retriever:
     def search(self, query: str, mode: Mode = "hybrid", k: int = 5,
                fusion: str = "rrf", alpha: float = 0.5, rrf_k: int | None = None) -> list[Hit]:
         """mode: hybrid（默认）/ dense / sparse。返回前 k 个 Hit。"""
-        if mode == "dense":
-            ranked = self.dense_search(query, k)
-            return [Hit(self.chunks[i], s, r, {"dense_rank": r, "dense_score": s})
-                    for r, (i, s) in enumerate(ranked, start=1)]
-        if mode == "sparse":
-            ranked = self.sparse_search(query, k)
-            return [Hit(self.chunks[i], s, r, {"sparse_rank": r, "sparse_score": s})
-                    for r, (i, s) in enumerate(ranked, start=1)]
+        if mode == "hybrid":
+            return self._hybrid_search(query, k, fusion, alpha, rrf_k)
+        ranked = self.dense_search(query, k) if mode == "dense" else self.sparse_search(query, k)
+        return [Hit(self.chunks[i], s, r, {f"{mode}_rank": r, f"{mode}_score": s})
+                for r, (i, s) in enumerate(ranked, start=1)]
 
-        # ---- hybrid：两路各取 candidates 个候选，再融合 ----
+    def _hybrid_search(self, query: str, k: int, fusion: str, alpha: float, rrf_k: int | None) -> list[Hit]:
+        """两路各取 candidates 个候选，再融合。"""
         dense = self.dense_search(query, self.candidates)
         sparse = self.sparse_search(query, self.candidates)
         if fusion == "linear":
@@ -122,16 +120,12 @@ class Retriever:
         else:
             fused = rrf({"dense": [i for i, _ in dense], "sparse": [i for i, _ in sparse]},
                         k=rrf_k or self.rrf_k)
-
-        d_rank = {i: (r, s) for r, (i, s) in enumerate(dense, start=1)}
-        s_rank = {i: (r, s) for r, (i, s) in enumerate(sparse, start=1)}
+        positions = {name: {i: (r, s) for r, (i, s) in enumerate(ranked, start=1)}
+                     for name, ranked in (("dense", dense), ("sparse", sparse))}
         hits = []
         for r, (i, score) in enumerate(fused[:k], start=1):
-            detail = {
-                "dense_rank": d_rank.get(i, (None, None))[0],
-                "dense_score": d_rank.get(i, (None, None))[1],
-                "sparse_rank": s_rank.get(i, (None, None))[0],
-                "sparse_score": s_rank.get(i, (None, None))[1],
-            }
+            detail = {}
+            for name, where in positions.items():
+                detail[f"{name}_rank"], detail[f"{name}_score"] = where.get(i, (None, None))
             hits.append(Hit(self.chunks[i], score, r, detail))
         return hits

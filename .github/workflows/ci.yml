@@ -22,35 +22,36 @@ jobs:
       - name: Unit tests (use a fake embedder, no model download)
         run: pytest -q
 
-  chat-view:
+  chat-ui:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: playground
+        working-directory: chat-ui
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: playground/package-lock.json
+          cache-dependency-path: chat-ui/package-lock.json
       - run: npm ci
-      - name: Type-check (strict) and build the RagChat component
+      - name: Type-check (strict) and build the chat view
         run: npm run build
 
   integrated-frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: tone-front
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Rebuild the T-One front end from upstream + patch + chat view
+        run: integration/apply.sh "$RUNNER_TEMP/tone-front"
       - name: Install the locked T-One dependencies
+        working-directory: ${{ runner.temp }}/tone-front
         run: npx --yes --registry=https://registry.npmjs.org pnpm@8.15.9 install --frozen-lockfile --registry=https://registry.npmjs.org
       - name: Build the integrated help assistant
+        working-directory: ${{ runner.temp }}/tone-front
         run: npm run build
         env:
           NODE_OPTIONS: --openssl-legacy-provider --max-old-space-size=6144
